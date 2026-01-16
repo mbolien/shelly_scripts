@@ -1,0 +1,71 @@
+// ===== CONFIGURACIÓN =====
+let INPUT_ID = 0;                // Entrada a monitorear
+let TIME_WINDOW_MS = 5000;       // 5 segundos
+
+// Shelly remoto
+let REMOTE_SHELLY_IP = "xxx.xxx.xxx.xxx";
+let REMOTE_RELAY_ID = 0;
+
+// Credenciales Shelly remoto
+let REMOTE_USER = "admin";
+let REMOTE_PASS = "password";
+
+// =========================
+
+let firstEventTime = null;
+let eventCount = 0;
+
+// Enviar toggle al Shelly remoto
+function toggleRemoteShelly() {
+
+  let url = "http://" +
+            REMOTE_USER + ":" + REMOTE_PASS + "@" +
+            REMOTE_SHELLY_IP +
+            "/rpc/Switch.Toggle?id=" + REMOTE_RELAY_ID;
+
+  Shelly.call(
+    "HTTP.GET",
+    { url: url },
+    function (res, err) {
+
+      if (err) {
+        print("Error HTTP:", err);
+        return;
+      }
+
+      if (res && res.code === 200) {
+        print("Comando remoto enviado correctamente (HTTP 200)");
+      } else {
+        print("Respuesta no válida:", res ? res.code : "sin respuesta");
+      }
+    }
+  );
+}
+
+// Escucha cambios de estado en la entrada
+Shelly.addEventHandler(function (event) {
+  if (
+    event.name === "input" &&
+    event.id === INPUT_ID &&
+    event.info.event === "toggle"
+  ) {
+    let now = Date.now();
+
+    if (eventCount === 0) {
+      firstEventTime = now;
+      eventCount = 1;
+      print("Primer cambio detectado");
+    } else {
+      if (now - firstEventTime <= TIME_WINDOW_MS) {
+        print("Segundo cambio dentro de ventana → ejecutando acción");
+        toggleRemoteShelly();
+      } else {
+        print("Segundo cambio fuera de ventana de tiempo");
+      }
+
+      // Reset de estado
+      eventCount = 0;
+      firstEventTime = null;
+    }
+  }
+});
